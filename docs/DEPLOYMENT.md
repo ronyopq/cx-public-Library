@@ -7,12 +7,12 @@ This app deploys as a single Cloudflare Worker with static assets, not as a Page
 The Worker serves:
 
 - `/api/*` from [worker/index.ts](/D:/RONY/OneDrive%20-%20NRDS/CodeX/CX-%20Public%20Library/worker/index.ts)
-- `/files/*` from authenticated R2-backed asset routes
+- `/files/*` from authenticated D1-backed managed file routes
 - all other routes from the built frontend in `dist/`
 
 ## Prerequisites
 
-- Cloudflare account with access to Workers, D1, KV, R2, Queues, and Durable Objects
+- Cloudflare account with access to Workers, D1, KV, Queues, and Durable Objects
 - Wrangler authenticated locally or `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` configured in CI
 - Resource IDs added to [wrangler.jsonc](/D:/RONY/OneDrive%20-%20NRDS/CodeX/CX-%20Public%20Library/wrangler.jsonc)
 
@@ -60,12 +60,12 @@ Do not commit real credentials to the repository.
 - Confirm `/api/foundation` returns `ready: true`.
 - Complete bootstrap and create the first `super_admin`.
 - Log in and verify D1-backed auth/session flows.
-- Upload a member photo and a catalog cover to confirm R2 bindings.
+- Upload a member photo and a catalog cover to confirm D1-managed file storage.
 - Queue a reminder and confirm Queue/Cron wiring.
-- Create an export and confirm R2-backed file delivery.
+- Create an export and confirm D1-backed file delivery.
 
 ## Rollback approach
 
 - Redeploy the last known-good commit.
-- Do not roll back D1 data with KV or R2 snapshots.
+- Do not roll back D1 data with KV cache snapshots.
 - Use the generated backup/export artifacts for audit and data recovery workflows.

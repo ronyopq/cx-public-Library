@@ -169,7 +169,7 @@ export function SettingsMaintenancePanel() {
         <div>
           <h2>Import, Backup এবং Export Ops</h2>
           <p className="muted">
-            Excel থেকে CSV export করে import করুন। বড় ব্যাকআপ Queue হয়ে R2-এ সংরক্ষিত হবে।
+            Excel থেকে CSV export করে import করুন। বড় ব্যাকআপ Queue হয়ে D1-managed storage-এ সংরক্ষিত হবে।
           </p>
         </div>
       </div>

@@ -10,7 +10,8 @@
   },
   "assets": {
     "directory": "./dist",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
   },
   "vars": {
     "APP_NAME_BN": "কমিউনিটি পাবলিক লাইব্রেরি",
@@ -24,19 +25,13 @@
     {
       "binding": "DB",
       "database_name": "cx-public-library-db",
-      "database_id": "replace-with-d1-database-id"
+      "database_id": "40e424ff-b4ee-4225-be77-78070d21cc6c"
     }
   ],
   "kv_namespaces": [
     {
       "binding": "APP_CACHE",
-      "id": "replace-with-app-cache-kv-id"
-    }
-  ],
-  "r2_buckets": [
-    {
-      "binding": "MEDIA_BUCKET",
-      "bucket_name": "cx-public-library-media"
+      "id": "a897aafe20d44b59ad9d2edecee9c8ed"
     }
   ],
   "queues": {
@@ -65,7 +60,7 @@
   "migrations": [
     {
       "tag": "v1",
-      "new_classes": ["AccessionCounter"]
+      "new_sqlite_classes": ["AccessionCounter"]
     }
   ]
 }

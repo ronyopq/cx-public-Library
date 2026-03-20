@@ -40,7 +40,7 @@ app.get('/api/foundation', (c) =>
     ready: true,
     phase: 'architecture-and-foundation',
     timezone: c.env.APP_TIMEZONE,
-    bindings: ['DB', 'APP_CACHE', 'MEDIA_BUCKET', 'TASK_QUEUE', 'ACCESSION_COUNTER'],
+    bindings: ['DB', 'APP_CACHE', 'TASK_QUEUE', 'ACCESSION_COUNTER'],
   }),
 )
 
@@ -109,7 +109,7 @@ app.get('/files/*', async (c) => {
     }
   }
 
-  return serveFile(c.env.MEDIA_BUCKET, key)
+  return serveFile(c.env, key)
 })
 
 app.notFound(async (c) => {

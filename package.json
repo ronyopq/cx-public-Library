@@ -19,7 +19,7 @@
     "db:seed:local": "wrangler d1 execute cx-public-library-db --local --file ./seeds/001_reference_data.sql",
     "db:seed:remote": "wrangler d1 execute cx-public-library-db --remote --file ./seeds/001_reference_data.sql",
     "setup:db": "npm run db:migrate:local && npm run db:seed:local",
-    "deploy": "npm run build && wrangler deploy --config wrangler.jsonc",
+    "deploy": "npm run build && wrangler deploy --config wrangler.jsonc --tsconfig tsconfig.worker.json",
     "icons": "node ./scripts/generate-icons.mjs"
   },
   "dependencies": {

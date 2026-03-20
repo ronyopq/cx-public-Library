@@ -9,12 +9,12 @@
 - `book_contributors` stores contributor names inline instead of a separate authority table in the first release.
 - `accounts` and `ledgers` are designed for ledger-ready accounting, even if the first UI release only exposes simplified payment flows.
 - Cloudflare D1 is the only source of truth for relational state, ledger state, reminders, and accession history. KV is used only for cache, feature flag caching, and rate limiting windows.
-- R2 objects are served through signed application routes instead of a public bucket by default.
+- This deployment profile does not use R2; uploaded images, receipts, exports, and print assets are stored in chunked D1-managed file tables and cached in KV for faster reads.
 - Reminders are queued for background processing and the daily cron runs at `03:00 UTC`, which is `09:00 Asia/Dhaka`.
 - Public catalog and competition publication are feature-flagged and can be disabled without removing administrative data.
 - ISBN lookup can blend optional external metadata lookups with AI/OCR-assisted extraction, but every intake draft still requires human confirmation before persistence.
 - Book intake requires at least one seed input (`ISBN`, title, source URL, or metadata page image); a completely blank bibliographic record is rejected server-side even after OCR or manual review.
-- Cover image processing is client-assisted in the first release: the browser crops, resizes, compresses, and generates a thumbnail before uploading both files to R2 via Worker endpoints.
+- Cover image processing is client-assisted in the first release: the browser crops, resizes, compresses, and generates a thumbnail before uploading both files to the Worker, which stores them in D1-managed file tables.
 - ISBN enrichment tries Open Library first and Google Books second; source URL extraction prefers structured data/host adaptors, then falls back to generic HTML metadata scraping.
 - OCR/vision-assisted metadata extraction uses Workers AI when the binding is available and gracefully falls back to manual review when AI extraction is unavailable or incomplete.
 - Sensitive delete operations are implemented as soft delete and remain restricted to `manager` and `super_admin`.
@@ -23,14 +23,14 @@
 - Librarian and Officer roles can operate daily circulation and catalog workflows within granted permissions, but sensitive user/settings changes remain limited to `manager`, `admin`, and `super_admin`.
 - Member photos are treated as privacy-sensitive assets and are served only to authorized staff or the linked self-service member through authenticated application routes.
 - Member CRUD and archival are restricted to `manager` and above in the first release, while self-service members can only view their own profile, history, dues, and payments.
-- ID card generation uses HTML print assets stored in R2-backed export objects in the first release; PDF generation can be added later without changing the print job contract.
+- ID card generation uses HTML print assets stored in D1-managed file tables in the first release; PDF generation can be added later without changing the print job contract.
 - Circulation defaults to a 14-day loan period, 7-day renewal period, maximum 2 renewals, and does not allow renewal once a loan is already overdue unless a manager changes policy settings.
 - Overdue fines are calculated by calendar day in `Asia/Dhaka`, honoring configurable grace days and a maximum fine cap stored in D1-backed application settings.
 - Reservations operate at the bibliographic-record level rather than locking a specific copy up front; when an available copy exists, the first reservation is immediately marked `ready` and the copy is held as `reserved`.
 - Reminder delivery uses provider stubs (`whatsapp_stub`, `sms_stub`, `email_stub`) in the first release, but the queue/cron workflow, templates, rules, retry tracking, and provider abstraction are designed so real channel integrations can replace the stubs without schema changes.
 - Accounting now separates payment methods (`payment_types`) from configurable fee types (`fee_types`); the former controls how money is received, while the latter controls what the payment is for.
 - Monthly dues are materialized into `member_fee_periods` on demand when staff opens a member ledger, dashboard, or report, so existing members gain a ledger-ready due schedule without a separate backfill job.
-- Receipt and report “PDF” support is HTML-first in the current Cloudflare-native release: printable HTML assets are stored in R2 (`receipts/` and `reports/`) and are intended to be printed to PDF from the browser when needed.
+- Receipt and report “PDF” support is HTML-first in the current Cloudflare-native release: printable HTML assets are stored under D1-managed `receipts/` and `reports/` keys and are intended to be printed to PDF from the browser when needed.
 - Excel export is implemented as UTF-8 CSV so it opens cleanly in Excel-compatible tools without introducing a heavyweight spreadsheet generation dependency into the Worker.
 - Current ledger posting recognizes cash/bank/mobile-wallet movements and the matching income account per fee type; member due schedules remain the operational source of receivable/outstanding state until a fuller double-entry receivable workflow is added.
 - Manager and above can void previously recorded payments with audit logging; “delete” for sensitive accounting records is modeled as a reversible void/refund state instead of hard deletion.
@@ -40,7 +40,8 @@
 - Public competition result visibility is controlled both by competition publication status and a global public visibility setting, so staff can prepare results internally before exposing them on the public site.
 - Staff dashboard analytics default to the current month in `Asia/Dhaka`, while year and custom range filters reuse the same aggregate pipeline without exposing personally sensitive member-level details.
 - Public reader analytics are strictly privacy-safe: member names, phone numbers, IDs, personal loan history, and donor-private data are never exposed, and `top readers` stays hidden unless at least three distinct readers exist in the selected period.
-- Dashboard and public analytics exports are HTML/CSV-first in this release, with staff-generated files persisted to R2/`exports` for later download or print, while public analytics remains read-only aggregate output.
+- Dashboard and public analytics exports are HTML/CSV-first in this release, with staff-generated files persisted under D1-managed `exports/` keys for later download or print, while public analytics remains read-only aggregate output.
+- Managed file storage is chunked in D1 so backups and exports can exceed the per-row BLOB limit; KV caches assembled files opportunistically and is never the source of truth.
 - Bulk import support is intentionally CSV-first in this release; staff can import Excel-exported CSV files for members and catalog metadata, while native `.xlsx` parsing is deferred to keep the Worker runtime lean.
 - Production deployment uses a single Cloudflare Worker with static assets served through the `ASSETS` binding, rather than a split Pages-only frontend deployment.
 - Cloudflare credentials, account IDs, and bootstrap passwords must be provided through local environment variables or GitHub secrets and are never stored in repository files.

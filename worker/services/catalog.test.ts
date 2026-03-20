@@ -91,7 +91,6 @@ function createBindings(db: D1Database): AppBindings {
   return {
     DB: db,
     APP_CACHE: {} as KVNamespace,
-    MEDIA_BUCKET: {} as R2Bucket,
     TASK_QUEUE: {} as Queue<any>,
     ACCESSION_COUNTER: {
       idFromName: () => ({}) as DurableObjectId,

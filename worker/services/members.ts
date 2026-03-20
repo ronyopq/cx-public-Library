@@ -749,7 +749,7 @@ export async function getSelfMemberProfile(
 
 export async function uploadMemberPhoto(env: AppBindings, file: File) {
   const key = buildR2Key('members', file.name)
-  await putFile(env.MEDIA_BUCKET, key, file, {
+  await putFile(env, key, file, {
     assetKind: 'member_photo',
   })
 
@@ -1313,7 +1313,7 @@ export async function createMemberCardPrintJob(
   const htmlFile = new File([html], fileName, {
     type: 'text/html; charset=utf-8',
   })
-  await putFile(env.MEDIA_BUCKET, outputKey, htmlFile, {
+  await putFile(env, outputKey, htmlFile, {
     jobType: 'member_card',
     templateKey: template.templateKey,
     requestedBy: actor.id,

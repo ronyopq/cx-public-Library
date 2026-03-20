@@ -978,7 +978,7 @@ export async function exportStaffDashboard(
     type: input.format === 'csv' ? 'text/csv;charset=utf-8' : 'text/html;charset=utf-8',
   })
 
-  await putFile(env.MEDIA_BUCKET, outputKey, file, {
+  await putFile(env, outputKey, file, {
     module: 'dashboard_analytics',
     format: input.format,
   })

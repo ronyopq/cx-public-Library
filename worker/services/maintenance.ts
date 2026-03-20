@@ -406,7 +406,7 @@ export async function runSystemBackupExport(
     const file = new File([JSON.stringify(snapshot, null, 2)], fileName, {
       type: 'application/json; charset=utf-8',
     })
-    await putFile(env.MEDIA_BUCKET, outputKey, file, {
+    await putFile(env, outputKey, file, {
       exportType: 'system_backup',
       exportId,
     })

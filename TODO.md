@@ -3,7 +3,7 @@
 ## Done
 
 - Created the React + TypeScript project baseline and installed Cloudflare Worker, validation, printing, and testing dependencies.
-- Defined Cloudflare deployment configuration for D1, KV, R2, Queue, Cron, and Durable Object bindings.
+- Defined Cloudflare deployment configuration for D1, KV, Queue, Cron, and Durable Object bindings.
 - Added shared domain constants, utility helpers, and validation contracts to keep worker and client aligned.
 - Added PWA manifest, offline page, and a service worker entry for installable/offline behavior.
 - Added an architecture decision record, ERD/data model documentation, and a role-permission matrix.
@@ -14,11 +14,11 @@
 - Added Super Admin settings foundations for branding, metadata, menu/widget visibility, social links, and public feature toggles.
 - Added user management flows with role assignment, permission overrides, deactivation, and audit logging for auth/settings/user changes.
 - Verified `typecheck`, `lint`, `build`, and applied local D1 migration `0002_auth_and_shell.sql`.
-- Added catalog intake schema extensions, R2-backed asset upload flow, ISBN/source URL/AI-assisted metadata draft generation, duplicate detection, and reviewed save flow with bibliographic records separated from physical copies.
+- Added catalog intake schema extensions, asset upload flow, ISBN/source URL/AI-assisted metadata draft generation, duplicate detection, and reviewed save flow with bibliographic records separated from physical copies.
 - Added the Bangla-first book intake UI with mobile camera/gallery uploads, client-side cover processing, duplicate resolution choices, and protected route wiring for catalog staff.
 - Verified `typecheck`, `lint`, `build`, and applied local D1 migration `0003_catalog_intake_extensions.sql`.
 - Added member management APIs and Bangla-first staff UI for member create/update/archive, mobile camera/gallery photo upload, searchable listings, detailed borrowing/payment history, and RBAC-protected privacy controls.
-- Added self-service member profile rendering inside the account area, R2-backed private photo delivery, ID card preview generation, and single/bulk ID card print job creation with audit logging.
+- Added self-service member profile rendering inside the account area, private photo delivery, ID card preview generation, and single/bulk ID card print job creation with audit logging.
 - Verified `typecheck`, `lint`, `build`, and applied local D1 migration `0004_member_indexes_and_printing.sql`.
 - Added the circulation backend with issue/return/renew flows, barcode-based copy lookup, reservation handling, overdue snapshot refresh, fine assessment/payment recording, and reminder scheduling backed by D1 + Queues + Cron.
 - Added a Bangla-first circulation workspace for quick issue/return, due and overdue loan lists, reservation creation/cancellation, reminder logs, and manager-only policy/reminder settings.
@@ -29,7 +29,8 @@
 - Added public catalog APIs and Bangla-first public pages for search, filter, newest/popular sorting, safe public book details, and QR-code-based redirection to public book pages.
 - Added competition management APIs and staff UI for create/update, registration oversight, result entry/publication, and public visibility controls, plus public competition listing, registration, acknowledgement, and result pages.
 - Verified `typecheck`, `lint`, `build`, and `db:migrate:local` after the public catalog and competition implementation.
-- Added filterable staff dashboard analytics for titles/copies/taxonomy/member/circulation totals, recent additions, chart-ready monthly series, manager-scoped audit activity, and export-ready CSV/HTML hooks persisted through R2 + `exports`.
+- Added filterable staff dashboard analytics for titles/copies/taxonomy/member/circulation totals, recent additions, chart-ready monthly series, manager-scoped audit activity, and export-ready CSV/HTML hooks persisted through managed file storage + `exports`.
+- Replaced the R2 dependency with D1-managed chunked file storage plus KV caching so uploads, receipts, exports, backups, and print assets can run on D1 + KV only.
 - Added privacy-safe public analytics with month/year/custom filters, anonymized top readers, most-read books, popular authors/categories/publishers, public menu visibility control, and local D1 performance indexes via `0007_dashboard_analytics_indexes.sql`.
 - Verified `typecheck`, `lint`, `build`, and `db:migrate:local` after the analytics implementation.
 - Added audit log filtering/details UI, soft-delete restore panels for members and fee types, backup/export requests, and CSV-first bulk import operations in the admin/settings experience.

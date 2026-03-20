@@ -6,7 +6,7 @@ Bangla-first, Cloudflare-native Public Library Management System for community a
 
 - React 19 + TypeScript + Vite
 - Cloudflare Workers + Hono
-- Cloudflare D1, KV, R2, Queues, Cron Triggers, Durable Objects
+- Cloudflare D1, KV, Queues, Cron Triggers, Durable Objects
 - Mobile-first PWA with offline fallback and installable manifest
 
 ## Current modules
@@ -82,10 +82,11 @@ The Worker expects these bindings in production:
 | --- | --- | --- |
 | `DB` | D1 | Relational and transactional source of truth |
 | `APP_CACHE` | KV | Cache, feature-flag cache, rate limits, lightweight temporary state |
-| `MEDIA_BUCKET` | R2 | Covers, photos, scans, receipts, reports, exports |
 | `TASK_QUEUE` | Queue | Reminder dispatch, retries, export jobs |
 | `ACCESSION_COUNTER` | Durable Object | Concurrency-safe accession sequence generation |
 | `ASSETS` | Worker assets | Serves the built frontend from `dist/` |
+
+Uploaded files and generated exports are stored in D1-backed managed file tables and cached in KV for faster reads. This deployment profile intentionally avoids R2.
 
 Runtime vars:
 
@@ -103,7 +104,6 @@ Runtime vars:
 1. Create Cloudflare resources:
    - D1 database
    - KV namespace
-   - R2 bucket
    - Queue
    - Durable Object migration is already declared in `wrangler.jsonc`
 2. Update the placeholder IDs in [wrangler.jsonc](/D:/RONY/OneDrive%20-%20NRDS/CodeX/CX-%20Public%20Library/wrangler.jsonc).

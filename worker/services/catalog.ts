@@ -1047,7 +1047,7 @@ export async function uploadCatalogAsset(
 ) {
   const storageKind = kind === 'metadata_page' ? 'scans' : 'covers'
   const key = buildR2Key(storageKind, file.name)
-  await putFile(env.MEDIA_BUCKET, key, file, {
+  await putFile(env, key, file, {
     assetKind: kind,
   })
 

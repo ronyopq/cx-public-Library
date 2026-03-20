@@ -21,7 +21,6 @@ export type TaskMessage =
 export interface AppBindings {
   DB: D1Database
   APP_CACHE: KVNamespace
-  MEDIA_BUCKET: R2Bucket
   TASK_QUEUE: Queue<TaskMessage>
   ACCESSION_COUNTER: DurableObjectNamespace
   ASSETS: Fetcher

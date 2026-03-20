@@ -645,7 +645,7 @@ export function createAdminRoutes() {
       }
 
       const key = buildR2Key('branding', value.name)
-      await putFile(c.env.MEDIA_BUCKET, key, value, {
+      await putFile(c.env, key, value, {
         fieldName,
         uploadedBy: actor.id,
       })

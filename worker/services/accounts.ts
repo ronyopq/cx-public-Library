@@ -1256,7 +1256,7 @@ async function persistReceiptHtml(
   const outputFile = new File([html], fileName, {
     type: 'text/html; charset=utf-8',
   })
-  await putFile(env.MEDIA_BUCKET, outputKey, outputFile, {
+  await putFile(env, outputKey, outputFile, {
     receiptNo: receipt.receiptNo,
     paymentId: receipt.paymentId,
   })
@@ -2766,7 +2766,7 @@ async function persistReportFile(
         : 'text/html; charset=utf-8',
   })
 
-  await putFile(env.MEDIA_BUCKET, outputKey, file, {
+  await putFile(env, outputKey, file, {
     reportType: 'accounting',
     format,
     requestedBy: actor.id,

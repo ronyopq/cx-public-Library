@@ -9,7 +9,7 @@ This project uses:
 - `main = worker/index.ts`
 - `assets.directory = ./dist`
 - `assets.binding = ASSETS`
-- Worker-native bindings for D1, KV, R2, Queues, and Durable Objects
+- Worker-native bindings for D1, KV, Queues, and Durable Objects
 
 ## Required resources
 
@@ -51,9 +51,7 @@ wrangler kv namespace create APP_CACHE
 
 Add the returned namespace ID to `wrangler.jsonc`.
 
-### R2
-
-Binding: `MEDIA_BUCKET`
+### Managed file storage
 
 Purpose:
 
@@ -62,11 +60,12 @@ Purpose:
 - member photos
 - receipts, reports, backups, exports, print assets
 
-Create:
+Implementation:
 
-```bash
-wrangler r2 bucket create cx-public-library-media
-```
+- D1 tables: `managed_files`, `managed_file_chunks`
+- KV cache: `APP_CACHE`
+
+The application stores file bodies in chunked D1 rows and uses KV only as a read cache. No R2 bucket is required for this deployment profile.
 
 ### Queue
 
