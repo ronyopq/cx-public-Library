@@ -5,7 +5,7 @@ import { buildReceiptHtml, buildReportCsv, generateReceiptNo } from './accounts'
 function makeReceipt(): AccountingReceiptDetail {
   return {
     id: 'receipt-1',
-    receiptNo: 'CPL-MR-2026-ABC123',
+    receiptNo: 'RE-26-00042',
     paymentId: 'payment-1',
     memberId: 'member-1',
     memberCode: 'M-1001',
@@ -70,7 +70,7 @@ function makeReport(): AccountingReportPayload {
         paidAt: '2026-03-19T10:30:00.000Z',
         status: 'completed',
         receiptId: 'receipt-1',
-        receiptNo: 'CPL-MR-2026-ABC123',
+        receiptNo: 'RE-26-00042',
         referenceNo: 'REF-01',
         note: 'মাসিক চাঁদা',
         isVoided: false,
@@ -84,7 +84,7 @@ function makeReport(): AccountingReportPayload {
 
 describe('accounting receipt and report helpers', () => {
   it('generates receipt numbers with the expected prefix and year', () => {
-    expect(generateReceiptNo('CPL')).toMatch(/^CPL-MR-\d{4}-[A-Z0-9]{6}$/)
+    expect(generateReceiptNo('CPL')).toMatch(/^RE-\d{2}-\d{5}$/)
   })
 
   it('builds printable receipt HTML for historical reprints', () => {
@@ -92,7 +92,7 @@ describe('accounting receipt and report helpers', () => {
 
     expect(html).toContain('window.print()')
     expect(html).toContain('কমিউনিটি লাইব্রেরি')
-    expect(html).toContain('CPL-MR-2026-ABC123')
+    expect(html).toContain('RE-26-00042')
     expect(html).toContain('রনি &quot;আলম&quot;')
   })
 

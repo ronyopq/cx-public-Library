@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { COMPETITION_STATUSES } from './constants'
+import { BANGLADESH_DIVISIONS, COMPETITION_STATUSES } from './constants'
+import { passwordSchema } from './validation'
 
 const optionalText = (max: number) => z.string().trim().max(max).optional().or(z.literal(''))
 
@@ -71,3 +72,21 @@ export const publicCompetitionRegistrationSchema = z.object({
   category: optionalText(80),
   note: optionalText(500),
 })
+
+export const publicSelfRegistrationSchema = z
+  .object({
+    fullNameBn: z.string().trim().min(2).max(120),
+    fullNameEn: optionalText(120),
+    guardianName: optionalText(120),
+    email: z.email(),
+    phone: z.string().trim().min(8).max(20),
+    addressLine: z.string().trim().min(6).max(240),
+    area: optionalText(120),
+    district: z.enum(BANGLADESH_DIVISIONS).optional().or(z.literal('')),
+    password: passwordSchema,
+    confirmPassword: z.string().min(1).max(72),
+  })
+  .refine((payload) => payload.password === payload.confirmPassword, {
+    message: 'Password confirmation does not match',
+    path: ['confirmPassword'],
+  })

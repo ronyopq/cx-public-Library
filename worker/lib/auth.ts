@@ -20,6 +20,10 @@ function shouldUseSecureCookie(requestUrl: string): boolean {
   return url.protocol === 'https:' && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1'
 }
 
+function sessionSameSite(requestUrl: string): 'Lax' | 'None' {
+  return shouldUseSecureCookie(requestUrl) ? 'None' : 'Lax'
+}
+
 export function getSessionUser(c: { get: (key: 'sessionUser') => SessionUser | null }) {
   return c.get('sessionUser')
 }
@@ -67,7 +71,7 @@ export async function createSession(
   setCookie(c, sessionCookieName, token, {
     httpOnly: true,
     secure: shouldUseSecureCookie(c.req.url),
-    sameSite: 'Lax',
+    sameSite: sessionSameSite(c.req.url),
     path: '/',
     maxAge: sessionLifetimeDays * 24 * 60 * 60,
   })
@@ -86,7 +90,11 @@ export async function revokeSession(
     )
   }
 
-  deleteCookie(c, sessionCookieName, { path: '/' })
+  deleteCookie(c, sessionCookieName, {
+    path: '/',
+    secure: shouldUseSecureCookie(c.req.url),
+    sameSite: sessionSameSite(c.req.url),
+  })
 }
 
 async function loadUserAuthorization(
@@ -95,6 +103,7 @@ async function loadUserAuthorization(
 ): Promise<SessionUser | null> {
   const user = await dbFirst<{
     id: string
+    userCode: string | null
     email: string
     nameBn: string
     nameEn: string | null
@@ -106,6 +115,7 @@ async function loadUserAuthorization(
     `
       SELECT
         id,
+        user_code AS userCode,
         email,
         full_name_bn AS nameBn,
         full_name_en AS nameEn,
@@ -185,6 +195,7 @@ async function loadUserAuthorization(
 
   return {
     id: user.id,
+    userCode: user.userCode,
     email: user.email,
     nameBn: user.nameBn,
     nameEn: user.nameEn,

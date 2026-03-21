@@ -7,11 +7,13 @@ import { LoadingState } from '@/components/ui/LoadingState'
 import { apiRequest, errorMessage } from '@/lib/api'
 
 export function PublicBookPage() {
-  const { recordId } = useParams<{ recordId: string }>()
+  const params = useParams<{ recordId: string; bookCode: string }>()
+  const bookIdentifier = params.bookCode ?? params.recordId
   const query = useQuery({
-    queryKey: ['public-book', recordId],
-    enabled: Boolean(recordId),
-    queryFn: () => apiRequest<PublicBookDetail>(`/api/public/catalog/${recordId}`),
+    queryKey: ['public-book', bookIdentifier],
+    enabled: Boolean(bookIdentifier),
+    queryFn: () =>
+      apiRequest<PublicBookDetail>(`/api/public/books/${encodeURIComponent(bookIdentifier ?? '')}`),
   })
 
   if (query.isLoading) {
@@ -20,10 +22,7 @@ export function PublicBookPage() {
 
   if (!query.data) {
     return (
-      <EmptyState
-        title="বইয়ের তথ্য পাওয়া যায়নি"
-        description={errorMessage(query.error)}
-      />
+      <EmptyState title="বইয়ের তথ্য পাওয়া যায়নি" description={errorMessage(query.error)} />
     )
   }
 
@@ -53,6 +52,7 @@ export function PublicBookPage() {
 
           <div>
             <h1>{book.title}</h1>
+            <p className="muted">{book.bookCode}</p>
             {book.subtitle ? <p className="muted">{book.subtitle}</p> : null}
             {book.authors.length > 0 ? <p>{book.authors.join(', ')}</p> : null}
           </div>
@@ -131,6 +131,7 @@ export function PublicBookPage() {
             {relatedBooks.map((item) => (
               <Link key={item.id} to={item.detailPath} className="public-book-card">
                 <div className="public-book-card__body">
+                  <p className="muted">{item.bookCode}</p>
                   <h3>{item.title}</h3>
                   {item.authors.length > 0 ? <p className="muted">{item.authors.join(', ')}</p> : null}
                 </div>

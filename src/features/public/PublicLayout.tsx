@@ -47,11 +47,18 @@ export function PublicLayout() {
                 <Button type="button">ড্যাশবোর্ড</Button>
               </NavLink>
             ) : (
-              <NavLink to="/login">
-                <Button type="button" variant="ghost">
-                  লগইন
-                </Button>
-              </NavLink>
+              <>
+                {featureFlags?.online_registration_enabled ? (
+                  <NavLink to="/register">
+                    <Button type="button">সদস্য নিবন্ধন</Button>
+                  </NavLink>
+                ) : null}
+                <NavLink to="/login">
+                  <Button type="button" variant="ghost">
+                    লগইন
+                  </Button>
+                </NavLink>
+              </>
             )}
           </div>
         </div>
@@ -80,6 +87,9 @@ export function PublicLayout() {
           <p>{profile?.taglineBn ?? 'বাংলা-প্রথম পাঠকসেবা, ক্যাটালগ ও ফলাফল প্ল্যাটফর্ম'}</p>
         </div>
         <div className="public-footer__links">
+          {featureFlags?.online_registration_enabled && !user ? (
+            <NavLink to="/register">নিবন্ধন</NavLink>
+          ) : null}
           {socialLinks.map((link) => (
             <a key={link.id} href={link.url} target="_blank" rel="noreferrer">
               {link.label}

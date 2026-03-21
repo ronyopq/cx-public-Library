@@ -22,6 +22,7 @@ import type {
 import { dhakaNow } from '@shared/utils'
 import type { AppBindings } from '../types'
 import { writeAudit } from '../lib/audit'
+import { formatEntityCode, nextEntityCode } from '../lib/codes'
 import { boolToInt, dbAll, dbFirst, dbRun, dbValue, intToBool, jsonObject } from '../lib/db'
 import { getShellSettings } from '../lib/settings'
 import { buildR2Key, putFile } from '../lib/storage'
@@ -1108,22 +1109,13 @@ function summarizeDueLines(dueLines: MemberDueLine[], totalMemberPayments: numbe
 }
 
 export function generateReceiptNo(libraryCode: string) {
-  const year = currentDateToken().slice(0, 4)
-  return `${libraryCode}-MR-${year}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`
+  void libraryCode
+  return formatEntityCode('receipt', currentDateToken().slice(2, 4), 1)
 }
 
 async function ensureUniqueReceiptNo(db: D1Database, libraryCode: string): Promise<string> {
-  while (true) {
-    const candidate = generateReceiptNo(libraryCode)
-    const exists = await dbFirst<{ id: string }>(
-      db,
-      `SELECT id FROM receipts WHERE receipt_no = ? LIMIT 1`,
-      [candidate],
-    )
-    if (!exists) {
-      return candidate
-    }
-  }
+  void libraryCode
+  return nextEntityCode(db, 'receipt')
 }
 
 export function buildReceiptHtml(libraryName: string, receipt: AccountingReceiptDetail) {
@@ -1155,7 +1147,7 @@ export function buildReceiptHtml(libraryName: string, receipt: AccountingReceipt
         <style>
           :root { --ink: #1a2330; --muted: #667085; --line: rgba(26, 35, 48, 0.14); --accent: #0d3b66; }
           * { box-sizing: border-box; }
-          body { margin: 0; font-family: "Hind Siliguri", sans-serif; background: #f5f1e8; color: var(--ink); }
+          body { margin: 0; font-family: "Noto Serif Bengali", serif; background: #f5f1e8; color: var(--ink); }
           .toolbar { position: sticky; top: 0; display: flex; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; background: rgba(255,255,255,0.96); border-bottom: 1px solid var(--line); }
           .toolbar button { border: none; border-radius: 999px; padding: 0.75rem 1rem; background: var(--accent); color: #fff; cursor: pointer; font-weight: 700; }
           .sheet { width: min(100%, 210mm); margin: 1rem auto 2rem; padding: 14mm; background: #fff; border-radius: 1.4rem; box-shadow: 0 30px 60px rgba(13, 59, 102, 0.12); }
@@ -2654,7 +2646,7 @@ function buildReportHtml(libraryName: string, report: AccountingReportPayload) {
         <style>
           :root { --ink: #18212f; --muted: #667085; --line: rgba(24,33,47,0.12); --accent: #0d3b66; }
           * { box-sizing: border-box; }
-          body { margin: 0; font-family: "Hind Siliguri", sans-serif; background: #f6efe2; color: var(--ink); }
+          body { margin: 0; font-family: "Noto Serif Bengali", serif; background: #f6efe2; color: var(--ink); }
           .toolbar { position: sticky; top: 0; display: flex; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; background: rgba(255,255,255,0.96); border-bottom: 1px solid var(--line); }
           .toolbar button { border: none; border-radius: 999px; padding: 0.75rem 1rem; background: var(--accent); color: #fff; cursor: pointer; font-weight: 700; }
           .sheet { width: min(100%, 210mm); margin: 1rem auto 2rem; padding: 14mm; background: #fff; border-radius: 1.4rem; box-shadow: 0 30px 60px rgba(13, 59, 102, 0.12); }

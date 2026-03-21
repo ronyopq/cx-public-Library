@@ -93,7 +93,6 @@ function MemberFormModal({
   const form = useForm<MemberFormValues>({
     resolver: zodResolver(memberSchema) as any,
     defaultValues: {
-      memberCode: initialMember?.memberCode ?? '',
       fullNameBn: initialMember?.fullNameBn ?? '',
       fullNameEn: initialMember?.fullNameEn ?? '',
       guardianName: initialMember?.guardianName ?? '',
@@ -114,7 +113,6 @@ function MemberFormModal({
 
   useEffect(() => {
     form.reset({
-      memberCode: initialMember?.memberCode ?? '',
       fullNameBn: initialMember?.fullNameBn ?? '',
       fullNameEn: initialMember?.fullNameEn ?? '',
       guardianName: initialMember?.guardianName ?? '',
@@ -165,13 +163,11 @@ function MemberFormModal({
         ) : null}
 
         {isCreate ? (
-          <FormField
-            label="Membership ID"
-            hint="খালি রাখলে সিস্টেম স্বয়ংক্রিয়ভাবে তৈরি করবে।"
-            error={form.formState.errors.memberCode?.message as string | undefined}
-          >
-            <TextInput {...form.register('memberCode')} />
-          </FormField>
+          <div className="shell-card generated-code-card">
+            <p className="muted">Membership ID</p>
+            <strong>স্বয়ংক্রিয়ভাবে তৈরি হবে</strong>
+            <p className="muted">সংরক্ষণের সময় `MB-YY-ZZZZZ` ফরম্যাটে কোড তৈরি হবে।</p>
+          </div>
         ) : (
           <div className="shell-card">
             <p className="muted">Membership ID</p>

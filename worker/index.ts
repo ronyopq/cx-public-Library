@@ -3,7 +3,7 @@ import { loadSession } from './lib/auth'
 import { dbAll } from './lib/db'
 import { apiError, apiOk } from './lib/http'
 import { getFeatureFlags } from './lib/settings'
-import { originGuard, securityHeaders } from './lib/security'
+import { corsGuard, originGuard, securityHeaders } from './lib/security'
 import { serveFile } from './lib/storage'
 import {
   getReminderForDispatch,
@@ -23,6 +23,7 @@ import { AccessionCounter } from './durable-objects/accession-counter'
 const app = new Hono<AppEnv>()
 
 app.use('*', securityHeaders())
+app.use('*', corsGuard())
 app.use('*', originGuard())
 app.use('*', loadSession)
 app.use('*', async (c, next) => {

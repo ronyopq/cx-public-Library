@@ -42,6 +42,7 @@ interface GroupedRow {
 
 interface RecentAdditionRow {
   id: string
+  recordCode: string | null
   title: string
   authorsJson: string | null
   publisherName: string | null
@@ -66,6 +67,7 @@ interface ActivityRow {
 
 interface PublicBookRow {
   recordId: string
+  recordCode: string | null
   title: string
   authorsJson: string | null
   totalLoans: number | null
@@ -197,7 +199,7 @@ function mapRecentAddition(row: RecentAdditionRow): DashboardRecentAddition {
     createdAt: row.createdAt,
     publicDetailPath:
       Number(row.publicVisibility ?? 0) === 1 && row.metadataStatus === 'active'
-        ? buildPublicBookPath(row.id, row.title)
+        ? buildPublicBookPath(row.recordCode ?? row.id)
         : null,
   }
 }
@@ -347,6 +349,7 @@ async function loadRecentAdditions(db: D1Database, filters: ResolvedAnalyticsFil
     `
       SELECT
         bibliographic_records.id AS id,
+        bibliographic_records.record_code AS recordCode,
         COALESCE(bibliographic_records.title_bn, bibliographic_records.title_en) AS title,
         (
           SELECT COALESCE(json_group_array(item.contributor_name_en), '[]')
@@ -655,6 +658,7 @@ async function loadMostReadBooks(db: D1Database, filters: ResolvedAnalyticsFilte
     `
       SELECT
         bibliographic_records.id AS recordId,
+        bibliographic_records.record_code AS recordCode,
         COALESCE(bibliographic_records.title_bn, bibliographic_records.title_en) AS title,
         (
           SELECT COALESCE(json_group_array(item.contributor_name_en), '[]')
@@ -688,7 +692,7 @@ async function loadMostReadBooks(db: D1Database, filters: ResolvedAnalyticsFilte
     title: row.title,
     authors: jsonArray(row.authorsJson),
     totalLoans: Number(row.totalLoans ?? 0),
-    detailPath: buildPublicBookPath(row.recordId, row.title),
+    detailPath: buildPublicBookPath(row.recordCode ?? row.recordId),
   }))
 }
 

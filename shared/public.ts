@@ -65,6 +65,7 @@ export interface PublicCatalogFilters {
 
 export interface PublicCatalogListItem {
   id: string
+  bookCode: string
   title: string
   subtitle?: string | null
   authors: string[]
@@ -112,6 +113,48 @@ export interface PublicQrResolution {
   entityId: string
   destinationPath: string
   destinationLabelBn: string
+}
+
+export interface PublicMemberVerification {
+  memberCode: string
+  fullNameBn: string
+  fullNameEn?: string | null
+  memberStatus: 'active' | 'inactive' | 'suspended' | 'expired'
+  joinedAt: string
+  membershipExpiresAt?: string | null
+  verificationPath: string
+}
+
+export interface PublicReceiptVerification {
+  receiptNo: string
+  memberCode?: string | null
+  memberNameBn?: string | null
+  feeTypeNameBn: string
+  paymentMethodNameBn: string
+  totalAmount: number
+  paidAt: string
+  verificationPath: string
+  verified: boolean
+}
+
+export interface PublicSelfRegistrationPayload {
+  fullNameBn: string
+  fullNameEn?: string | null
+  guardianName?: string | null
+  email: string
+  phone: string
+  addressLine: string
+  area?: string | null
+  district?: string | null
+  password: string
+  confirmPassword: string
+}
+
+export interface PublicSelfRegistrationResult {
+  memberCode: string
+  userCode: string
+  accountPath: string
+  verificationPath: string
 }
 
 export interface CompetitionAdminRecord {

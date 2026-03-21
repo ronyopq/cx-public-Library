@@ -64,6 +64,7 @@ export interface PaginatedResult<T> {
 
 export interface SessionUser {
   id: string
+  userCode?: string | null
   email: string
   nameBn: string
   nameEn?: string | null
@@ -143,6 +144,7 @@ export interface PermissionOverrideRecord {
 
 export interface ManagedUser {
   id: string
+  userCode?: string | null
   email: string
   fullNameBn: string
   fullNameEn?: string | null

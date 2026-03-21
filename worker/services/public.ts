@@ -4,11 +4,15 @@ import type {
   PublicCatalogListItem,
   PublicCatalogPayload,
   PublicCatalogQuery,
+  PublicMemberVerification,
   PublicQrResolution,
+  PublicReceiptVerification,
   PublicSiteSettings,
 } from '@shared/index'
 import {
   buildPublicBookPath,
+  buildMemberVerificationPath,
+  buildReceiptVerificationPath,
   dhakaNow,
   normalizeText,
 } from '@shared/utils'
@@ -18,6 +22,7 @@ import { getPublicSiteSettings } from '../lib/settings'
 
 interface PublicRecordRow {
   id: string
+  recordCode: string | null
   title: string
   subtitle: string | null
   authorsJson: string | null
@@ -49,6 +54,25 @@ interface FilterRow {
   total: number | null
 }
 
+interface PublicMemberVerificationRow {
+  memberCode: string
+  fullNameBn: string
+  fullNameEn: string | null
+  memberStatus: PublicMemberVerification['memberStatus']
+  joinedAt: string
+  membershipExpiresAt: string | null
+}
+
+interface PublicReceiptVerificationRow {
+  receiptNo: string
+  memberCode: string | null
+  memberNameBn: string | null
+  feeTypeNameBn: string
+  paymentMethodNameBn: string
+  totalAmount: number
+  paidAt: string
+}
+
 function sanitizeString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : ''
 }
@@ -75,6 +99,7 @@ function mapPublicRecord(
 ): PublicCatalogListItem {
   const item: PublicCatalogListItem = {
     id: row.id,
+    bookCode: row.recordCode ?? row.id,
     title: row.title,
     subtitle: settings.catalogFields.subtitle ? row.subtitle : null,
     authors: settings.catalogFields.authors ? jsonArray(row.authorsJson) : [],
@@ -101,7 +126,7 @@ function mapPublicRecord(
       : undefined,
     popularityScore: Number(row.popularityScore ?? 0),
     createdAt: row.createdAt,
-    detailPath: buildPublicBookPath(row.id, row.title),
+    detailPath: buildPublicBookPath(row.recordCode ?? row.id),
   }
 
   return item
@@ -111,6 +136,7 @@ function catalogBaseSelect() {
   return `
     SELECT
       bibliographic_records.id AS id,
+      bibliographic_records.record_code AS recordCode,
       COALESCE(bibliographic_records.title_bn, bibliographic_records.title_en) AS title,
       COALESCE(bibliographic_records.subtitle_bn, bibliographic_records.subtitle_en) AS subtitle,
       (
@@ -417,7 +443,7 @@ export async function listPublicCatalog(
 
 export async function getPublicBookDetail(
   env: AppBindings,
-  recordId: string,
+  recordIdentifier: string,
 ): Promise<PublicBookDetail | null> {
   const settings = await getPublicSiteSettings(env.DB)
   const row = await dbFirst<PublicRecordRow>(
@@ -425,10 +451,13 @@ export async function getPublicBookDetail(
     `
       ${catalogBaseSelect()}
       WHERE ${publicCatalogWhere()}
-        AND bibliographic_records.id = ?
+        AND (
+          bibliographic_records.record_code = ?
+          OR bibliographic_records.id = ?
+        )
       LIMIT 1
     `,
-    [recordId],
+    [recordIdentifier, recordIdentifier],
   )
 
   if (!row) {
@@ -448,7 +477,7 @@ export async function getPublicBookDetail(
       ORDER BY popularityScore DESC, bibliographic_records.created_at DESC
       LIMIT 4
     `,
-    [recordId, row.categoryId, row.publisherId],
+    [row.id, row.categoryId, row.publisherId],
   )
 
   const book = mapPublicRecord(row, settings)
@@ -466,6 +495,92 @@ export async function getPublicBookDetail(
   }
 }
 
+export async function getPublicMemberVerification(
+  db: D1Database,
+  memberCode: string,
+): Promise<PublicMemberVerification | null> {
+  const row = await dbFirst<PublicMemberVerificationRow>(
+    db,
+    `
+      SELECT
+        member_no AS memberCode,
+        full_name_bn AS fullNameBn,
+        full_name_en AS fullNameEn,
+        CASE
+          WHEN status = 'active'
+            AND membership_expires_at IS NOT NULL
+            AND membership_expires_at <> ''
+            AND date(membership_expires_at) < date('now')
+          THEN 'expired'
+          ELSE status
+        END AS memberStatus,
+        joined_at AS joinedAt,
+        membership_expires_at AS membershipExpiresAt
+      FROM members
+      WHERE member_no = ?
+        AND deleted_at IS NULL
+      LIMIT 1
+    `,
+    [sanitizeString(memberCode)],
+  )
+
+  if (!row) {
+    return null
+  }
+
+  return {
+    memberCode: row.memberCode,
+    fullNameBn: row.fullNameBn,
+    fullNameEn: row.fullNameEn,
+    memberStatus: row.memberStatus,
+    joinedAt: row.joinedAt,
+    membershipExpiresAt: row.membershipExpiresAt,
+    verificationPath: buildMemberVerificationPath(row.memberCode),
+  }
+}
+
+export async function getPublicReceiptVerification(
+  db: D1Database,
+  receiptCode: string,
+): Promise<PublicReceiptVerification | null> {
+  const row = await dbFirst<PublicReceiptVerificationRow>(
+    db,
+    `
+      SELECT
+        receipts.receipt_no AS receiptNo,
+        members.member_no AS memberCode,
+        members.full_name_bn AS memberNameBn,
+        json_extract(receipts.payment_snapshot_json, '$.feeTypeNameBn') AS feeTypeNameBn,
+        payment_types.name_bn AS paymentMethodNameBn,
+        payments.amount AS totalAmount,
+        payments.paid_at AS paidAt
+      FROM receipts
+      INNER JOIN payments ON payments.id = receipts.payment_id
+      INNER JOIN payment_types ON payment_types.id = payments.payment_type_id
+      LEFT JOIN members ON members.id = receipts.member_id
+      WHERE receipts.receipt_no = ?
+      LIMIT 1
+    `,
+    [sanitizeString(receiptCode)],
+  )
+
+  if (!row) {
+    return null
+  }
+
+  return {
+    receiptNo: row.receiptNo,
+    memberCode: row.memberCode,
+    memberNameBn: row.memberNameBn,
+    feeTypeNameBn: row.feeTypeNameBn,
+    paymentMethodNameBn: row.paymentMethodNameBn,
+    totalAmount: Number(row.totalAmount ?? 0),
+    paidAt: row.paidAt,
+    verificationPath: buildReceiptVerificationPath(row.receiptNo),
+    verified: true,
+  }
+}
+
 export async function resolvePublicQr(
   db: D1Database,
   shortCode: string,
@@ -476,6 +591,7 @@ export async function resolvePublicQr(
     entityId: string
     targetPath: string
     recordId: string | null
+    recordCode: string | null
     title: string | null
   }>(
     db,
@@ -486,6 +602,7 @@ export async function resolvePublicQr(
         qr_links.entity_id AS entityId,
         qr_links.target_path AS targetPath,
         bibliographic_records.id AS recordId,
+        bibliographic_records.record_code AS recordCode,
         COALESCE(bibliographic_records.title_bn, bibliographic_records.title_en) AS title
       FROM qr_links
       LEFT JOIN book_copies ON book_copies.id = qr_links.entity_id
@@ -509,8 +626,8 @@ export async function resolvePublicQr(
   }
 
   const destinationPath =
-    row.recordId && row.title
-      ? buildPublicBookPath(row.recordId, row.title)
+    row.recordCode
+      ? buildPublicBookPath(row.recordCode)
       : sanitizeString(row.targetPath) || '/catalog'
 
   return {

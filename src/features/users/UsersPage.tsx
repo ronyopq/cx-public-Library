@@ -66,7 +66,7 @@ function UserFormModal({
   onSubmit: (values: UserCreateValues | UserEditValues) => Promise<void>
 }) {
   const isCreate = mode === 'create'
-  const form = useForm<any>({
+  const form = useForm<UserCreateValues | UserEditValues>({
     resolver: zodResolver(isCreate ? userCreateSchema : userEditSchema) as any,
     defaultValues: isCreate
       ? {
@@ -88,21 +88,24 @@ function UserFormModal({
           mustChangePassword: initialUser?.mustChangePassword ?? false,
           roles: initialUser?.roles ?? ['librarian'],
           permissionOverrides: initialUser?.permissionOverrides ?? [],
+          newPassword: '',
+          confirmPassword: '',
         },
   })
 
   const overrides = useFieldArray({
     control: form.control,
-    name: 'permissionOverrides',
+    name: 'permissionOverrides' as never,
   })
+  const fieldErrors = form.formState.errors as any
   const selectedRoles = (useWatch({
     control: form.control,
-    name: 'roles',
-  }) ?? []) as string[]
+    name: 'roles' as never,
+  }) ?? []) as unknown as string[]
   const mustChangePassword = Boolean(
     useWatch({
       control: form.control,
-      name: 'mustChangePassword',
+      name: 'mustChangePassword' as never,
     }),
   )
 
@@ -129,47 +132,69 @@ function UserFormModal({
           onSubmit(values as UserCreateValues | UserEditValues),
         )}
       >
+        <div className="shell-card generated-code-card">
+          <p className="muted">User code</p>
+          <strong>{isCreate ? 'স্বয়ংক্রিয়ভাবে তৈরি হবে' : initialUser?.userCode ?? 'প্রযোজ্য নয়'}</strong>
+          <p className="muted">
+            {isCreate
+              ? 'সংরক্ষণের সময় `US-YY-ZZZZZ` ফরম্যাটে কোড তৈরি হবে।'
+              : 'এই কোডটি system reference হিসেবে ব্যবহৃত হবে।'}
+          </p>
+        </div>
+
         {isCreate ? (
           <div className="form-grid form-grid--two">
-            <FormField label="ইমেইল" error={errorText(form.formState.errors.email?.message)}>
-              <TextInput {...form.register('email')} />
+            <FormField label="ইমেইল" error={errorText(fieldErrors.email?.message)}>
+              <TextInput {...form.register('email' as never)} />
             </FormField>
             <FormField
               label="প্রাথমিক পাসওয়ার্ড"
-              error={errorText(form.formState.errors.password?.message)}
+              error={errorText(fieldErrors.password?.message)}
             >
-              <TextInput type="password" {...form.register('password')} />
+              <TextInput type="password" {...form.register('password' as never)} />
             </FormField>
           </div>
         ) : null}
 
         <div className="form-grid form-grid--two">
-          <FormField
-            label="নাম (বাংলা)"
-            error={errorText(form.formState.errors.fullNameBn?.message)}
-          >
-            <TextInput {...form.register('fullNameBn')} />
+          <FormField label="নাম (বাংলা)" error={errorText(fieldErrors.fullNameBn?.message)}>
+            <TextInput {...form.register('fullNameBn' as never)} />
           </FormField>
-          <FormField
-            label="নাম (English)"
-            error={errorText(form.formState.errors.fullNameEn?.message)}
-          >
-            <TextInput {...form.register('fullNameEn')} />
+          <FormField label="নাম (English)" error={errorText(fieldErrors.fullNameEn?.message)}>
+            <TextInput {...form.register('fullNameEn' as never)} />
           </FormField>
         </div>
 
         <div className="form-grid form-grid--two">
-          <FormField label="মোবাইল" error={errorText(form.formState.errors.phone?.message)}>
-            <TextInput {...form.register('phone')} />
+          <FormField label="মোবাইল" error={errorText(fieldErrors.phone?.message)}>
+            <TextInput {...form.register('phone' as never)} />
           </FormField>
-          <FormField label="স্ট্যাটাস" error={errorText(form.formState.errors.status?.message)}>
-            <SelectInput {...form.register('status')}>
+          <FormField label="স্ট্যাটাস" error={errorText(fieldErrors.status?.message)}>
+            <SelectInput {...form.register('status' as never)}>
               <option value="active">active</option>
               <option value="inactive">inactive</option>
               <option value="suspended">suspended</option>
             </SelectInput>
           </FormField>
         </div>
+
+        {!isCreate ? (
+          <div className="form-grid form-grid--two">
+            <FormField
+              label="নতুন পাসওয়ার্ড"
+              hint="খালি রাখলে আগের পাসওয়ার্ড অপরিবর্তিত থাকবে।"
+              error={errorText(fieldErrors.newPassword?.message)}
+            >
+              <TextInput type="password" {...form.register('newPassword' as never)} />
+            </FormField>
+            <FormField
+              label="পাসওয়ার্ড নিশ্চিত করুন"
+              error={errorText(fieldErrors.confirmPassword?.message)}
+            >
+              <TextInput type="password" {...form.register('confirmPassword' as never)} />
+            </FormField>
+          </div>
+        ) : null}
 
         <div className="shell-card">
           <h3>রোল</h3>
@@ -180,11 +205,11 @@ function UserFormModal({
                 label={`${role.nameBn} (${role.roleKey})`}
                 checked={selectedRoles.includes(role.roleKey)}
                 onChange={(event) => {
-                  const current = (form.getValues('roles') ?? []) as string[]
+                  const current = (form.getValues('roles' as never) ?? []) as unknown as string[]
                   const next = event.target.checked
                     ? [...new Set([...current, role.roleKey])]
-                    : current.filter((item: string) => item !== role.roleKey)
-                  form.setValue('roles', next as any, {
+                    : current.filter((item) => item !== role.roleKey)
+                  form.setValue('roles' as never, next as never, {
                     shouldValidate: true,
                     shouldDirty: true,
                   })
@@ -198,7 +223,9 @@ function UserFormModal({
           label="পরবর্তী লগইনে পাসওয়ার্ড পরিবর্তন বাধ্যতামূলক"
           checked={mustChangePassword}
           onChange={(event) =>
-            form.setValue('mustChangePassword', event.target.checked, { shouldDirty: true })
+            form.setValue('mustChangePassword' as never, event.target.checked as never, {
+              shouldDirty: true,
+            })
           }
         />
 
@@ -207,7 +234,7 @@ function UserFormModal({
             <div>
               <h3>Permission Override</h3>
               <p className="muted">
-                বিশেষ পরিস্থিতিতে নির্দিষ্ট permission এর জন্য allow বা deny override দিন।
+                বিশেষ পরিস্থিতিতে নির্দিষ্ট permission-এর জন্য allow বা deny override দিন।
               </p>
             </div>
             <Button
@@ -217,7 +244,7 @@ function UserFormModal({
                 overrides.append({
                   permissionKey: permissions[0]?.permissionKey ?? 'catalog.view_public',
                   effect: 'allow',
-                })
+                } as never)
               }
             >
               Override যোগ
@@ -227,7 +254,7 @@ function UserFormModal({
             {overrides.fields.map((field, index) => (
               <div className="form-grid form-grid--two" key={field.id}>
                 <FormField label="Permission">
-                  <SelectInput {...form.register(`permissionOverrides.${index}.permissionKey`)}>
+                  <SelectInput {...form.register(`permissionOverrides.${index}.permissionKey` as never)}>
                     {permissions.map((permission) => (
                       <option key={permission.permissionKey} value={permission.permissionKey}>
                         {permission.permissionKey}
@@ -236,7 +263,7 @@ function UserFormModal({
                   </SelectInput>
                 </FormField>
                 <FormField label="Effect">
-                  <SelectInput {...form.register(`permissionOverrides.${index}.effect`)}>
+                  <SelectInput {...form.register(`permissionOverrides.${index}.effect` as never)}>
                     <option value="allow">allow</option>
                     <option value="deny">deny</option>
                   </SelectInput>
@@ -272,6 +299,7 @@ function ResetPasswordModal({
       requireChangeAtNextLogin: true,
     },
   })
+
   const requireChangeAtNextLogin = Boolean(
     useWatch({
       control: form.control,
@@ -300,10 +328,7 @@ function ResetPasswordModal({
         className="form-grid"
         onSubmit={form.handleSubmit(async (values) => onSubmit(values))}
       >
-        <FormField
-          label="নতুন পাসওয়ার্ড"
-          error={errorText(form.formState.errors.newPassword?.message)}
-        >
+        <FormField label="নতুন পাসওয়ার্ড" error={errorText(form.formState.errors.newPassword?.message)}>
           <TextInput type="password" {...form.register('newPassword')} />
         </FormField>
         <FormField
@@ -372,6 +397,7 @@ export function UsersPage() {
       apiPost(`/api/admin/users/${userId}/reset-password`, values),
     onSuccess: async () => {
       setResetPasswordUser(null)
+      await queryClient.invalidateQueries({ queryKey: ['managed-users'] })
     },
   })
 
@@ -399,9 +425,7 @@ export function UsersPage() {
     <div className="page-stack">
       <div className="page-header content-card">
         <h1>ইউজার ম্যানেজমেন্ট</h1>
-        <p>
-          ব্যবহারকারী তৈরি, রোল অ্যাসাইন, পাসওয়ার্ড রিসেট এবং নিরাপদ নিষ্ক্রিয়করণ।
-        </p>
+        <p>ব্যবহারকারী তৈরি, রোল অ্যাসাইন, তথ্য হালনাগাদ, পাসওয়ার্ড পরিবর্তন, এবং নিরাপদ নিষ্ক্রিয়করণ।</p>
       </div>
 
       <section className="content-card">
@@ -409,7 +433,7 @@ export function UsersPage() {
           <TextInput
             value={filters.search}
             onChange={(event) => setFilters({ ...filters, search: event.target.value, page: 1 })}
-            placeholder="নাম, ইমেইল বা মোবাইল দিয়ে খুঁজুন"
+            placeholder="নাম, ইউজার কোড, ইমেইল বা মোবাইল দিয়ে খুঁজুন"
           />
           <Button variant="secondary" type="button" onClick={() => setCreateOpen(true)}>
             নতুন ইউজার
@@ -430,6 +454,7 @@ export function UsersPage() {
               render: (item) => (
                 <div>
                   <strong>{item.fullNameBn}</strong>
+                  <p className="muted">{item.userCode ?? 'কোড নেই'}</p>
                   <p className="muted">{item.email}</p>
                 </div>
               ),
@@ -457,19 +482,11 @@ export function UsersPage() {
                   <Button variant="ghost" type="button" onClick={() => setEditingUser(item)}>
                     সম্পাদনা
                   </Button>
-                  <Button
-                    variant="ghost"
-                    type="button"
-                    onClick={() => setResetPasswordUser(item)}
-                  >
-                    পাসওয়ার্ড রিসেট
+                  <Button variant="ghost" type="button" onClick={() => setResetPasswordUser(item)}>
+                    দ্রুত রিসেট
                   </Button>
                   {item.status === 'active' ? (
-                    <Button
-                      variant="danger"
-                      type="button"
-                      onClick={() => setDeactivateUser(item)}
-                    >
+                    <Button variant="danger" type="button" onClick={() => setDeactivateUser(item)}>
                       নিষ্ক্রিয়
                     </Button>
                   ) : null}
@@ -549,6 +566,8 @@ export function UsersPage() {
               mustChangePassword: deactivateUser.mustChangePassword,
               roles: deactivateUser.roles,
               permissionOverrides: deactivateUser.permissionOverrides,
+              newPassword: '',
+              confirmPassword: '',
             },
           })
         }}

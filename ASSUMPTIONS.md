@@ -45,3 +45,6 @@
 - Bulk import support is intentionally CSV-first in this release; staff can import Excel-exported CSV files for members and catalog metadata, while native `.xlsx` parsing is deferred to keep the Worker runtime lean.
 - Production deployment uses a single Cloudflare Worker with static assets served through the `ASSETS` binding, rather than a split Pages-only frontend deployment.
 - Cloudflare credentials, account IDs, and bootstrap passwords must be provided through local environment variables or GitHub secrets and are never stored in repository files.
+- Public self-registration is enabled only when the `online_registration_enabled` feature flag is on; a successful self-registration immediately creates a linked `user` + `member` record and signs the reader into the self-service account area.
+- Public-facing short links use code-based routes instead of internal UUIDs where available: books use `/b/:bookCode`, members use `/m/:memberCode`, and receipts use `/r/:receiptNo`.
+- Entity codes are generated centrally in D1-backed yearly counters using the `XX-YY-ZZZZZ` format; the first release uses `BK` for bibliographic records, `MB` for members, `RE` for receipts, and `US` for users.

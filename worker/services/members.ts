@@ -10,13 +10,18 @@ import type {
   MemberPaymentSummary,
   MemberProfileDetail,
   MemberStatus,
+  PublicMemberVerification,
+  PublicSelfRegistrationPayload,
+  PublicSelfRegistrationResult,
   SessionUser,
 } from '@shared/index'
-import { dhakaNow } from '@shared/utils'
+import { buildMemberVerificationPath, dhakaNow } from '@shared/utils'
 import type { AppBindings } from '../types'
 import { writeAudit } from '../lib/audit'
+import { nextEntityCode } from '../lib/codes'
 import { dbAll, dbFirst, dbRun } from '../lib/db'
 import { buildR2Key, putFile } from '../lib/storage'
+import { hashPassword } from '../lib/password'
 
 interface MemberRow {
   id: string
@@ -85,6 +90,60 @@ function sanitizeString(value: unknown): string {
 function optionalString(value: unknown): string | null {
   const normalized = sanitizeString(value)
   return normalized || null
+}
+
+function addYearsToDateToken(dateToken: string, years: number) {
+  const [yearText, month = '01', day = '01'] = dateToken.split('-')
+  const year = Number(yearText || '1970')
+  return `${year + years}-${month}-${day}`
+}
+
+async function resolveRoleId(db: D1Database, roleKey: string) {
+  const row = await dbFirst<{ id: string }>(
+    db,
+    `SELECT id FROM roles WHERE role_key = ? LIMIT 1`,
+    [roleKey],
+  )
+
+  return row?.id ?? null
+}
+
+async function assertRegistrationUniqueness(
+  db: D1Database,
+  payload: { email: string; phone: string },
+) {
+  const email = sanitizeString(payload.email).toLowerCase()
+  const phone = sanitizeString(payload.phone)
+
+  const existingUser = await dbFirst<{ id: string }>(
+    db,
+    `
+      SELECT id
+      FROM users
+      WHERE lower(email) = lower(?)
+        AND deleted_at IS NULL
+      LIMIT 1
+    `,
+    [email],
+  )
+  if (existingUser?.id) {
+    throw new Error('This email address is already registered.')
+  }
+
+  const existingMember = await dbFirst<{ id: string }>(
+    db,
+    `
+      SELECT id
+      FROM members
+      WHERE phone = ?
+        AND deleted_at IS NULL
+      LIMIT 1
+    `,
+    [phone],
+  )
+  if (existingMember?.id) {
+    throw new Error('This mobile number is already linked to a member profile.')
+  }
 }
 
 function jsonArray(value?: string | null): string[] {
@@ -187,16 +246,16 @@ function parseTemplate(row: TemplateRow): MemberCardTemplate {
   }
 }
 
-function generateMemberCode(libraryCode: string) {
-  const year = new Date().getFullYear()
-  return `${libraryCode}-MEM-${year}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`
+function generateMemberCode() {
+  return 'MB-00-00000'
 }
 
-async function ensureUniqueMemberCode(
+export async function ensureUniqueMemberCode(
   db: D1Database,
   libraryCode: string,
   requestedCode?: string,
 ) {
+  void libraryCode
   const preferredCode = sanitizeString(requestedCode)
   if (preferredCode) {
     const existing = await dbFirst<{ id: string }>(
@@ -211,7 +270,7 @@ async function ensureUniqueMemberCode(
   }
 
   while (true) {
-    const nextCode = generateMemberCode(libraryCode)
+    const nextCode = generateMemberCode()
     const existing = await dbFirst<{ id: string }>(
       db,
       `SELECT id FROM members WHERE member_no = ? LIMIT 1`,
@@ -747,6 +806,212 @@ export async function getSelfMemberProfile(
   return row?.id ? getMemberProfile(db, row.id) : null
 }
 
+export async function getPublicMemberVerification(
+  db: D1Database,
+  memberCode: string,
+): Promise<PublicMemberVerification | null> {
+  const row = await dbFirst<{
+    memberCode: string
+    fullNameBn: string
+    fullNameEn: string | null
+    memberStatus: MemberStatus
+    joinedAt: string
+    membershipExpiresAt: string | null
+  }>(
+    db,
+    `
+      SELECT
+        member_no AS memberCode,
+        full_name_bn AS fullNameBn,
+        full_name_en AS fullNameEn,
+        ${derivedMemberStatusSql()} AS memberStatus,
+        joined_at AS joinedAt,
+        membership_expires_at AS membershipExpiresAt
+      FROM members
+      WHERE member_no = ?
+        AND deleted_at IS NULL
+      LIMIT 1
+    `,
+    [sanitizeString(memberCode)],
+  )
+
+  if (!row) {
+    return null
+  }
+
+  return {
+    memberCode: row.memberCode,
+    fullNameBn: row.fullNameBn,
+    fullNameEn: row.fullNameEn,
+    memberStatus: row.memberStatus,
+    joinedAt: row.joinedAt,
+    membershipExpiresAt: row.membershipExpiresAt,
+    verificationPath: buildMemberVerificationPath(row.memberCode),
+  }
+}
+
+export async function createSelfRegisteredMemberAccount(
+  env: AppBindings,
+  payload: PublicSelfRegistrationPayload,
+  requestId?: string | null,
+) {
+  await assertRegistrationUniqueness(env.DB, {
+    email: payload.email,
+    phone: payload.phone,
+  })
+
+  const memberRoleId = await resolveRoleId(env.DB, 'member')
+  if (!memberRoleId) {
+    throw new Error('Member role seed is missing.')
+  }
+
+  const now = dhakaNow()
+  const joinedAt = now.slice(0, 10)
+  const membershipExpiresAt = addYearsToDateToken(joinedAt, 1)
+  const userId = crypto.randomUUID()
+  const memberId = crypto.randomUUID()
+  const userCode = await nextEntityCode(env.DB, 'user', now)
+  const memberCode = await nextEntityCode(env.DB, 'member', joinedAt)
+  const normalizedEmail = sanitizeString(payload.email).toLowerCase()
+
+  await dbRun(
+    env.DB,
+    `
+      INSERT INTO users (
+        id,
+        user_code,
+        email,
+        password_hash,
+        full_name_bn,
+        full_name_en,
+        phone,
+        status,
+        must_change_password,
+        created_at,
+        updated_at
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'active', 0, ?, ?)
+    `,
+    [
+      userId,
+      userCode,
+      normalizedEmail,
+      await hashPassword(payload.password),
+      payload.fullNameBn,
+      optionalString(payload.fullNameEn),
+      payload.phone,
+      now,
+      now,
+    ],
+  )
+
+  await dbRun(
+    env.DB,
+    `
+      INSERT INTO user_roles (
+        user_id,
+        role_id,
+        is_primary,
+        assigned_at,
+        assigned_by_user_id
+      )
+      VALUES (?, ?, 1, ?, ?)
+    `,
+    [userId, memberRoleId, now, userId],
+  )
+
+  await dbRun(
+    env.DB,
+    `
+      INSERT INTO members (
+        id,
+        user_id,
+        member_no,
+        full_name_bn,
+        full_name_en,
+        guardian_name,
+        email,
+        phone,
+        address_line,
+        area,
+        district,
+        joined_at,
+        membership_expires_at,
+        status,
+        created_by_user_id,
+        updated_by_user_id,
+        created_at,
+        updated_at
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)
+    `,
+    [
+      memberId,
+      userId,
+      memberCode,
+      payload.fullNameBn,
+      optionalString(payload.fullNameEn),
+      optionalString(payload.guardianName),
+      normalizedEmail,
+      payload.phone,
+      payload.addressLine,
+      optionalString(payload.area),
+      optionalString(payload.district),
+      joinedAt,
+      membershipExpiresAt,
+      userId,
+      userId,
+      now,
+      now,
+    ],
+  )
+
+  const actor: SessionUser = {
+    id: userId,
+    userCode,
+    email: normalizedEmail,
+    nameBn: payload.fullNameBn,
+    nameEn: optionalString(payload.fullNameEn),
+    phone: payload.phone,
+    status: 'active',
+    role: 'member',
+    roles: ['member'],
+    permissions: [],
+    mustChangePassword: false,
+  }
+
+  await writeAudit(
+    env.DB,
+    actor,
+    'auth.self_register',
+    'member',
+    memberId,
+    'Public self-registration completed.',
+    {
+      requestId,
+      after: {
+        userId,
+        userCode,
+        memberId,
+        memberCode,
+      },
+    },
+  )
+
+  return {
+    userId,
+    userCode,
+    memberId,
+    memberCode,
+    registration: {
+      memberCode,
+      userCode,
+      accountPath: '/app/account',
+      verificationPath: buildMemberVerificationPath(memberCode),
+    } satisfies PublicSelfRegistrationResult,
+  }
+}
+
 export async function uploadMemberPhoto(env: AppBindings, file: File) {
   const key = buildR2Key('members', file.name)
   await putFile(env, key, file, {
@@ -774,7 +1039,6 @@ export async function createMember(
   env: AppBindings,
   actor: SessionUser,
   payload: {
-    memberCode?: string
     fullNameBn: string
     fullNameEn?: string
     guardianName?: string
@@ -795,7 +1059,7 @@ export async function createMember(
 ) {
   const now = dhakaNow()
   const memberId = crypto.randomUUID()
-  const memberCode = await ensureUniqueMemberCode(env.DB, env.LIBRARY_CODE, payload.memberCode)
+  const memberCode = await nextEntityCode(env.DB, 'member', payload.joinedAt || now)
 
   await dbRun(
     env.DB,
@@ -1123,7 +1387,7 @@ async function buildMemberCardHtml(
   const qrCodes = showQr
     ? await Promise.all(
         members.map((member) =>
-          QRCode.toDataURL(`${origin}/app/members?member=${member.id}`, {
+          QRCode.toDataURL(`${origin}${buildMemberVerificationPath(member.memberCode)}`, {
             margin: 0,
             width: 180,
           }),
@@ -1219,7 +1483,7 @@ async function buildMemberCardHtml(
           :root { --accent: ${accentColor}; --line: rgba(24, 33, 47, 0.12); }
           * { box-sizing: border-box; }
           @page { size: ${pageSize}; margin: 8mm; }
-          body { margin: 0; font-family: "Hind Siliguri", sans-serif; background: #f5f0e6; color: #18212f; }
+          body { margin: 0; font-family: "Noto Serif Bengali", serif; background: #f5f0e6; color: #18212f; }
           .print-toolbar { position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; background: rgba(255,255,255,0.96); border-bottom: 1px solid var(--line); }
           .print-toolbar button { border: none; border-radius: 999px; padding: 0.75rem 1rem; background: var(--accent); color: #fff; font-weight: 700; cursor: pointer; }
           .member-card-grid { display: grid; gap: 1rem; padding: 1rem; }

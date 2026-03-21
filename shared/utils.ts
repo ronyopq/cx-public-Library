@@ -37,9 +37,16 @@ export function toSlug(input: string): string {
   return normalizeText(input).replace(/\s+/g, '-')
 }
 
-export function buildPublicBookPath(id: string, title: string): string {
-  const slug = toSlug(title || 'book') || 'book'
-  return `/books/${encodeURIComponent(id)}/${slug}`
+export function buildPublicBookPath(bookCode: string): string {
+  return `/b/${encodeURIComponent(bookCode)}`
+}
+
+export function buildMemberVerificationPath(memberCode: string): string {
+  return `/m/${encodeURIComponent(memberCode)}`
+}
+
+export function buildReceiptVerificationPath(receiptCode: string): string {
+  return `/r/${encodeURIComponent(receiptCode)}`
 }
 
 export function buildPublicCompetitionPath(slug: string): string {

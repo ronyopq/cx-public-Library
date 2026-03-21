@@ -23,6 +23,7 @@
     "icons": "node ./scripts/generate-icons.mjs"
   },
   "dependencies": {
+    "@fontsource/noto-serif-bengali": "^5.2.7",
     "@fontsource/hind-siliguri": "^5.2.7",
     "@fontsource/manrope": "^5.2.8",
     "@hono/zod-validator": "^0.7.6",

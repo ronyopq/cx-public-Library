@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type {
   FeatureFlags,
+  PublicSelfRegistrationResult,
   PublicSiteSettings,
   SiteMetadataSettings,
   SiteProfileSettings,
@@ -15,6 +16,10 @@ interface SessionPayload {
   featureFlags: FeatureFlags
   profile: SiteProfileSettings
   metadata: SiteMetadataSettings
+}
+
+interface RegistrationPayload extends SessionPayload {
+  registration: PublicSelfRegistrationResult
 }
 
 interface SetupStatusPayload {
@@ -86,10 +91,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setError(null)
     const result = await apiPost<SessionPayload>('/api/auth/login', payload)
     setUser(result.user)
-      setFeatureFlags(result.featureFlags)
-      setProfile(result.profile)
-      setMetadata(result.metadata)
-      setBootstrapRequired(false)
+    setFeatureFlags(result.featureFlags)
+    setProfile(result.profile)
+    setMetadata(result.metadata)
+    setBootstrapRequired(false)
+  }
+
+  async function register(payload: {
+    fullNameBn: string
+    fullNameEn?: string | null
+    guardianName?: string | null
+    email: string
+    phone: string
+    addressLine: string
+    area?: string | null
+    district?: string | null
+    password: string
+    confirmPassword: string
+  }) {
+    setError(null)
+    const result = await apiPost<RegistrationPayload>('/api/public/register', payload)
+    setUser(result.user)
+    setFeatureFlags(result.featureFlags)
+    setProfile(result.profile)
+    setMetadata(result.metadata)
+    setBootstrapRequired(false)
+    return result.registration
   }
 
   async function logout() {
@@ -120,6 +147,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         error,
         refreshSession,
         login,
+        register,
         logout,
       }}
     >

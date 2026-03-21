@@ -7,6 +7,7 @@ import { AccountsPage } from '@/features/accounts/AccountsPage'
 import { useAuth } from '@/providers/useAuth'
 import { AccountPage } from '@/features/account/AccountPage'
 import { LoginPage } from '@/features/auth/LoginPage'
+import { RegisterPage } from '@/features/auth/RegisterPage'
 import { SetupPage } from '@/features/auth/SetupPage'
 import { BookIntakePage } from '@/features/catalog/BookIntakePage'
 import { CompetitionsPage } from '@/features/competitions/CompetitionsPage'
@@ -19,7 +20,9 @@ import { PublicCompetitionDetailPage } from '@/features/public/PublicCompetition
 import { PublicCompetitionResultsPage } from '@/features/public/PublicCompetitionResultsPage'
 import { PublicCompetitionsPage } from '@/features/public/PublicCompetitionsPage'
 import { PublicLayout } from '@/features/public/PublicLayout'
+import { PublicMemberVerificationPage } from '@/features/public/PublicMemberVerificationPage'
 import { PublicQrPage } from '@/features/public/PublicQrPage'
+import { PublicReceiptVerificationPage } from '@/features/public/PublicReceiptVerificationPage'
 import { CirculationPage } from '@/features/circulation/CirculationPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { MembersPage } from '@/features/members/MembersPage'
@@ -138,11 +141,22 @@ export default function App() {
           </PublicRoute>
         }
       />
+      <Route
+        path="/register"
+        element={
+          <PublicRoute>
+            <RegisterPage />
+          </PublicRoute>
+        }
+      />
 
       <Route element={<PublicSiteRoute />}>
         <Route element={<PublicLayout />}>
           <Route path="/catalog" element={<PublicCatalogPage />} />
           <Route path="/analytics" element={<PublicAnalyticsPage />} />
+          <Route path="/b/:bookCode" element={<PublicBookPage />} />
+          <Route path="/m/:memberCode" element={<PublicMemberVerificationPage />} />
+          <Route path="/r/:receiptCode" element={<PublicReceiptVerificationPage />} />
           <Route path="/books/:recordId/:slug" element={<PublicBookPage />} />
           <Route path="/qr/:shortCode" element={<PublicQrPage />} />
           <Route path="/competitions" element={<PublicCompetitionsPage />} />

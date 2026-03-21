@@ -38,11 +38,16 @@
 - Added critical automated tests for password/auth helpers, RBAC checks, book intake validation and duplicate scoring, copy creation, circulation validation/aging, reminder dispatch, and accounting receipt/report helpers.
 - Replaced stale Pages-only deployment artifacts with Worker-native `wrangler.jsonc`, GitHub CI/deploy workflows, Cloudflare binding docs, and secret-safe setup helper scripts.
 - Verified `typecheck`, `lint`, `test`, and `build`, and validated the full migration chain against a fresh isolated local D1 state directory after fixing the `0006_accounting_and_reports.sql` foreign-key issue.
+- Added D1-backed yearly entity-code generation for books, members, receipts, and users, plus migration `0009_entity_codes_and_public_verification.sql` to backfill existing records into the new `XX-YY-ZZZZZ` format.
+- Added public self-registration, admin-side inline user password edits, Bangla-first `Noto Serif Bengali` typography, and code-based public verification pages for books, members, and receipts.
+- Verified `typecheck`, `lint`, `test`, `build`, and `db:migrate:local` after the public route/font/code-format refresh.
+- Applied `0009_entity_codes_and_public_verification.sql` to the remote D1 database, redeployed the Worker, and published `cxpl.pages.dev` as a live redirect entrypoint to the current Worker deployment.
 
 ## In Progress
 
 - Bangla-first responsive frontend shell is in place across admin and public flows and still needs deeper coverage for copy inventory, print center, and advanced visual analytics polish.
-- Deployment remains pending real Cloudflare resource IDs, GitHub secrets, and a live production rollout from this workspace.
+- Public pages now use the new short verification routes, but the remaining admin modules still need a final consistency pass so every generated print/export link prefers code-based URLs over internal IDs.
+- The current `cxpl.pages.dev` rollout is a Pages redirect entrypoint to the Worker-hosted app; if a same-origin Pages+API deployment is required later, it will need a dedicated first-party routing/proxy strategy beyond the current Worker-native setup.
 
 ## Next
 

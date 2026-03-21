@@ -3,13 +3,15 @@ import { zValidator } from '@hono/zod-validator'
 import {
   analyticsFilterSchema,
   publicCompetitionRegistrationSchema,
+  publicSelfRegistrationSchema,
   setupSchema,
   type AppRole,
 } from '@shared/index'
 import { dhakaNow } from '@shared/utils'
 import type { AppEnv } from '../types'
-import { createSession } from '../lib/auth'
+import { createSession, getUserAuthorization } from '../lib/auth'
 import { writeAudit } from '../lib/audit'
+import { nextEntityCode } from '../lib/codes'
 import { dbFirst, dbValue } from '../lib/db'
 import { apiError, apiOk } from '../lib/http'
 import { hashPassword } from '../lib/password'
@@ -27,10 +29,13 @@ import {
   registerPublicCompetition,
 } from '../services/competitions'
 import { getPublicAnalytics, publicAnalyticsEnabled } from '../services/analytics'
+import { createSelfRegisteredMemberAccount } from '../services/members'
 import {
   getPublicBookDetail,
   listPublicCatalog,
   parsePublicCatalogQuery,
+  getPublicMemberVerification,
+  getPublicReceiptVerification,
   resolvePublicQr,
 } from '../services/public'
 
@@ -119,6 +124,77 @@ export function createPublicRoutes() {
     }
 
     return apiOk(c, detail)
+  })
+
+  app.get('/books/:bookCode', async (c) => {
+    const featureFlags = c.get('featureFlags')
+    if (!featureFlags.public_catalog_enabled) {
+      return apiError(c, 404, 'catalog_disabled', 'à¦ªà¦¾à¦¬à¦²à¦¿à¦• à¦•à§à¦¯à¦¾à¦Ÿà¦¾à¦²à¦— à¦à¦–à¦¨ à¦¬à¦¨à§à¦§ à¦†à¦›à§‡à¥¤')
+    }
+
+    const detail = await getPublicBookDetail(c.env, c.req.param('bookCode'))
+    if (!detail) {
+      return apiError(c, 404, 'book_not_found', 'à¦ªà¦¾à¦¬à¦²à¦¿à¦• à¦¬à¦‡à§Ÿà§‡à¦° à¦ªà¦¾à¦¤à¦¾ à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤')
+    }
+
+    return apiOk(c, detail)
+  })
+
+  app.get('/members/:memberCode', async (c) => {
+    const verification = await getPublicMemberVerification(c.env.DB, c.req.param('memberCode'))
+    if (!verification) {
+      return apiError(c, 404, 'member_not_found', 'à¦¸à¦¦à¦¸à§à¦¯ à¦¯à¦¾à¦šà¦¾à¦‡ à¦ªà¦¾à¦¤à¦¾ à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤')
+    }
+
+    return apiOk(c, verification)
+  })
+
+  app.get('/receipts/:receiptCode', async (c) => {
+    const verification = await getPublicReceiptVerification(c.env.DB, c.req.param('receiptCode'))
+    if (!verification) {
+      return apiError(c, 404, 'receipt_not_found', 'à¦°à¦¸à¦¿à¦¦ à¦¯à¦¾à¦šà¦¾à¦‡ à¦ªà¦¾à¦¤à¦¾ à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤')
+    }
+
+    return apiOk(c, verification)
+  })
+
+  app.post('/register', zValidator('json', publicSelfRegistrationSchema), async (c) => {
+    const featureFlags = c.get('featureFlags')
+    if (!featureFlags.online_registration_enabled) {
+      return apiError(c, 403, 'registration_disabled', 'à¦…à¦¨à¦²à¦¾à¦‡à¦¨ à¦¨à¦¿à¦¬à¦¨à§à¦§à¦¨ à¦à¦–à¦¨ à¦¬à¦¨à§à¦§ à¦†à¦›à§‡à¥¤')
+    }
+
+    const rateLimitFailure = await assertRateLimit(c, 'public-self-registration', 10, 300)
+    if (rateLimitFailure) {
+      return rateLimitFailure
+    }
+
+    try {
+      const payload = c.req.valid('json')
+      const result = await createSelfRegisteredMemberAccount(c.env, payload, c.get('requestId'))
+      await createSession(c, result.userId)
+      const shellSettings = await getShellSettings(c.env.DB, c.env)
+      const sessionUser = await getUserAuthorization(c.env.DB, result.userId)
+
+      return apiOk(
+        c,
+        {
+          user: sessionUser,
+          featureFlags: await getFeatureFlags(c.env),
+          profile: shellSettings.profile,
+          metadata: shellSettings.metadata,
+          registration: result.registration,
+        },
+        201,
+      )
+    } catch (error) {
+      return apiError(
+        c,
+        400,
+        'registration_failed',
+        error instanceof Error ? error.message : 'à¦¨à¦¿à¦¬à¦¨à§à¦§à¦¨ à¦¸à¦®à§à¦ªà¦¨à§à¦¨ à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤',
+      )
+    }
   })
 
   app.get('/qr/:shortCode', async (c) => {
@@ -223,6 +299,7 @@ export function createPublicRoutes() {
     const payload = c.req.valid('json')
     const now = dhakaNow()
     const userId = crypto.randomUUID()
+    const userCode = await nextEntityCode(c.env.DB, 'user', now)
     const roleIdRow = await dbFirst<{ id: string }>(
       c.env.DB,
       `SELECT id FROM roles WHERE role_key = 'super_admin' LIMIT 1`,
@@ -237,6 +314,7 @@ export function createPublicRoutes() {
         `
           INSERT INTO users (
             id,
+            user_code,
             email,
             password_hash,
             full_name_bn,
@@ -247,10 +325,11 @@ export function createPublicRoutes() {
             created_at,
             updated_at
           )
-          VALUES (?, ?, ?, ?, ?, ?, 'active', 0, ?, ?)
+          VALUES (?, ?, ?, ?, ?, ?, ?, 'active', 0, ?, ?)
         `,
       ).bind(
         userId,
+        userCode,
         payload.email.toLowerCase(),
         await hashPassword(payload.password),
         payload.adminNameBn,
@@ -288,20 +367,21 @@ export function createPublicRoutes() {
       },
     })
 
-    const actor = {
-      id: userId,
-      email: payload.email.toLowerCase(),
-      nameBn: payload.adminNameBn,
-      nameEn: payload.adminNameEn || null,
-      phone: payload.phone,
-      status: 'active',
-      role: 'super_admin' as AppRole,
-      roles: ['super_admin'] as AppRole[],
-      permissions: [] as never[],
-      mustChangePassword: false,
-    }
-
     await createSession(c, userId)
+    const actor =
+      (await getUserAuthorization(c.env.DB, userId)) ?? {
+        id: userId,
+        userCode,
+        email: payload.email.toLowerCase(),
+        nameBn: payload.adminNameBn,
+        nameEn: payload.adminNameEn || null,
+        phone: payload.phone,
+        status: 'active',
+        role: 'super_admin' as AppRole,
+        roles: ['super_admin'] as AppRole[],
+        permissions: [] as never[],
+        mustChangePassword: false,
+      }
     await writeAudit(
       c.env.DB,
       actor,
@@ -314,6 +394,7 @@ export function createPublicRoutes() {
         ipAddress: c.req.header('cf-connecting-ip') ?? null,
         userAgent: c.req.header('user-agent') ?? null,
         after: {
+          userCode,
           email: payload.email.toLowerCase(),
           role: 'super_admin',
         },

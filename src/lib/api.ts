@@ -1,5 +1,26 @@
 import type { ApiResult } from '@shared/index'
 
+const PAGES_WORKER_ORIGIN = 'https://cx-public-library.ronybd.workers.dev'
+
+function resolveBaseOrigin() {
+  if (typeof window === 'undefined') {
+    return ''
+  }
+
+  return window.location.host === 'cxpl.pages.dev'
+    ? PAGES_WORKER_ORIGIN
+    : window.location.origin
+}
+
+function resolveUrl(input: string) {
+  if (/^https?:\/\//i.test(input)) {
+    return input
+  }
+
+  const baseOrigin = resolveBaseOrigin()
+  return `${baseOrigin}${input.startsWith('/') ? input : `/${input}`}`
+}
+
 export class ApiError extends Error {
   status: number
   code: string
@@ -19,7 +40,7 @@ export async function apiRequest<T>(
   init: RequestInit = {},
 ): Promise<T> {
   const isFormData = typeof FormData !== 'undefined' && init.body instanceof FormData
-  const response = await fetch(input, {
+  const response = await fetch(resolveUrl(input), {
     credentials: 'include',
     ...init,
     headers: {
@@ -80,7 +101,7 @@ export function apiDelete<T>(input: string) {
 }
 
 export function mediaUrl(key?: string | null) {
-  return key ? `/files/${encodeURIComponent(key)}` : null
+  return key ? resolveUrl(`/files/${encodeURIComponent(key)}`) : null
 }
 
 export function errorMessage(error: unknown) {

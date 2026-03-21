@@ -15,10 +15,10 @@ import {
   dhakaNow,
   normalizeText,
   similarityScore,
-  toSlug,
 } from '@shared/utils'
 import type { AppBindings } from '../types'
 import { writeAudit } from '../lib/audit'
+import { nextEntityCode } from '../lib/codes'
 import {
   boolToInt,
   dbAll,
@@ -1191,9 +1191,8 @@ function buildSearchBlob(record: SaveIntakePayload['record']) {
   )
 }
 
-function generateRecordCode(seedTitle: string) {
-  const slug = toSlug(seedTitle || 'record').replace(/-/g, '').slice(0, 8).toUpperCase()
-  return `BIB-${slug || 'BOOK'}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`
+async function generateRecordCode(db: D1Database, sourceDate?: string) {
+  return nextEntityCode(db, 'book', sourceDate)
 }
 
 export async function requestAccessionCodes(
@@ -1385,10 +1384,7 @@ export async function createCopiesForRecord(
         JSON.stringify({
           recordId: record.id,
           copyId,
-          destinationPath: buildPublicBookPath(
-            record.id,
-            record.titleBn || record.titleEn || 'book',
-          ),
+          destinationPath: buildPublicBookPath(record.recordCode ?? record.id),
         }),
         dhakaNow(),
         dhakaNow(),
@@ -1483,7 +1479,8 @@ export async function saveCatalogIntake(
       `,
       [
         recordId,
-        sanitizeString(payload.record.recordCode) || generateRecordCode(titleEn || 'book'),
+        sanitizeString(payload.record.recordCode) ||
+          (await generateRecordCode(env.DB, dhakaNow())),
         optionalString(payload.record.isbn10),
         optionalString(payload.record.isbn13),
         titleBn,

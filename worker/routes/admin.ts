@@ -17,6 +17,7 @@ import { dhakaNow } from '@shared/utils'
 import type { AppEnv } from '../types'
 import { getUserAuthorization, requirePermission } from '../lib/auth'
 import { writeAudit } from '../lib/audit'
+import { nextEntityCode } from '../lib/codes'
 import { dbAll, dbFirst, dbRun } from '../lib/db'
 import { apiError, apiOk, getPaginationQuery } from '../lib/http'
 import { hashPassword } from '../lib/password'
@@ -103,6 +104,7 @@ async function listManagedUsers(
   const likeSearch = `%${search}%`
   const users = await dbAll<{
     id: string
+    userCode: string | null
     email: string
     fullNameBn: string
     fullNameEn: string | null
@@ -116,6 +118,7 @@ async function listManagedUsers(
     `
       SELECT
         id,
+        user_code AS userCode,
         email,
         full_name_bn AS fullNameBn,
         full_name_en AS fullNameEn,
@@ -169,6 +172,7 @@ async function listManagedUsers(
     const authorization = await getUserAuthorization(db, user.id)
     items.push({
       id: user.id,
+      userCode: user.userCode,
       email: user.email,
       fullNameBn: user.fullNameBn,
       fullNameEn: user.fullNameEn,
@@ -334,11 +338,13 @@ export function createAdminRoutes() {
 
     const userId = crypto.randomUUID()
     const now = dhakaNow()
+    const userCode = await nextEntityCode(c.env.DB, 'user', now)
     await dbRun(
       c.env.DB,
       `
         INSERT INTO users (
           id,
+          user_code,
           email,
           password_hash,
           full_name_bn,
@@ -349,10 +355,11 @@ export function createAdminRoutes() {
           created_at,
           updated_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       [
         userId,
+        userCode,
         payload.email.toLowerCase(),
         await hashPassword(payload.password),
         payload.fullNameBn,
@@ -384,6 +391,7 @@ export function createAdminRoutes() {
       {
         requestId: c.get('requestId'),
         after: {
+          userCode,
           email: payload.email.toLowerCase(),
           roles: payload.roles,
           status: payload.status,
@@ -428,18 +436,19 @@ export function createAdminRoutes() {
       }
     }
 
-    await dbRun(
-      c.env.DB,
-      `
-        UPDATE users
-        SET
-          full_name_bn = ?,
-          full_name_en = ?,
-          phone = ?,
-          status = ?,
-          must_change_password = ?,
-          updated_at = ?
-        WHERE id = ?
+      await dbRun(
+        c.env.DB,
+        `
+          UPDATE users
+          SET
+            full_name_bn = ?,
+            full_name_en = ?,
+            phone = ?,
+            status = ?,
+            must_change_password = ?,
+            password_hash = COALESCE(?, password_hash),
+            updated_at = ?
+          WHERE id = ?
       `,
       [
         payload.fullNameBn,
@@ -447,6 +456,7 @@ export function createAdminRoutes() {
         payload.phone || null,
         payload.status,
         payload.mustChangePassword ? 1 : 0,
+        payload.newPassword ? await hashPassword(payload.newPassword) : null,
         dhakaNow(),
         userId,
       ],

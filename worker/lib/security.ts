@@ -1,6 +1,8 @@
 import type { Context, MiddlewareHandler } from 'hono'
 import { apiError } from './http'
 
+const TRUSTED_CROSS_ORIGINS = new Set(['https://cxpl.pages.dev'])
+
 export function getClientIp(c: Context): string {
   return (
     c.req.header('cf-connecting-ip') ??
@@ -13,6 +15,26 @@ function isLocalAddress(hostname: string): boolean {
   return hostname === 'localhost' || hostname === '127.0.0.1'
 }
 
+function isTrustedOrigin(origin: string, requestUrl: string) {
+  const originUrl = new URL(origin)
+  const targetUrl = new URL(requestUrl)
+  const sameHost = originUrl.host === targetUrl.host
+  const sameLocalHost =
+    isLocalAddress(originUrl.hostname) && isLocalAddress(targetUrl.hostname)
+
+  return sameHost || sameLocalHost || TRUSTED_CROSS_ORIGINS.has(originUrl.origin)
+}
+
+function shouldApplyCors(pathname: string) {
+  return pathname.startsWith('/api/') || pathname.startsWith('/files/')
+}
+
+function setCorsHeaders(c: Context, origin: string) {
+  c.res.headers.set('access-control-allow-origin', origin)
+  c.res.headers.set('access-control-allow-credentials', 'true')
+  c.res.headers.set('vary', 'Origin')
+}
+
 export function securityHeaders(): MiddlewareHandler {
   return async (c, next) => {
     await next()
@@ -22,13 +44,47 @@ export function securityHeaders(): MiddlewareHandler {
     c.res.headers.set('x-xss-protection', '0')
     c.res.headers.set('permissions-policy', 'camera=(), microphone=(), geolocation=()')
     c.res.headers.set('cross-origin-opener-policy', 'same-origin')
-    c.res.headers.set('cross-origin-resource-policy', 'same-origin')
+    c.res.headers.set(
+      'cross-origin-resource-policy',
+      shouldApplyCors(new URL(c.req.url).pathname) ? 'cross-origin' : 'same-origin',
+    )
     if (c.req.path.startsWith('/api/')) {
       c.res.headers.set('cache-control', 'no-store')
+    }
+    const origin = c.req.header('origin')
+    if (origin && shouldApplyCors(c.req.path) && isTrustedOrigin(origin, c.req.url)) {
+      setCorsHeaders(c, origin)
     }
     if (new URL(c.req.url).protocol === 'https:') {
       c.res.headers.set('strict-transport-security', 'max-age=31536000; includeSubDomains')
     }
+  }
+}
+
+export function corsGuard(): MiddlewareHandler {
+  return async (c, next) => {
+    const origin = c.req.header('origin')
+    if (
+      c.req.method.toUpperCase() === 'OPTIONS' &&
+      origin &&
+      shouldApplyCors(c.req.path) &&
+      isTrustedOrigin(origin, c.req.url)
+    ) {
+      c.res = new Response(null, { status: 204 })
+      setCorsHeaders(c, origin)
+      c.res.headers.set(
+        'access-control-allow-methods',
+        'GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS',
+      )
+      c.res.headers.set(
+        'access-control-allow-headers',
+        c.req.header('access-control-request-headers') ?? 'Content-Type, Authorization',
+      )
+      c.res.headers.set('access-control-max-age', '86400')
+      return
+    }
+
+    await next()
   }
 }
 
@@ -46,13 +102,7 @@ export function originGuard(): MiddlewareHandler {
       return
     }
 
-    const originUrl = new URL(origin)
-    const requestUrl = new URL(c.req.url)
-    const sameHost = originUrl.host === requestUrl.host
-    const sameLocalHost =
-      isLocalAddress(originUrl.hostname) && isLocalAddress(requestUrl.hostname)
-
-    if (!sameHost && !sameLocalHost) {
+    if (!isTrustedOrigin(origin, c.req.url)) {
       c.res = apiError(c, 403, 'origin_not_allowed', 'Origin not allowed')
       return
     }

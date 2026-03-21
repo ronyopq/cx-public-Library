@@ -96,15 +96,28 @@ export const userCreateSchema = z.object({
   permissionOverrides: z.array(permissionOverrideSchema).max(20).default([]),
 })
 
-export const userEditSchema = z.object({
-  fullNameBn: z.string().trim().min(2).max(120),
-  fullNameEn: z.string().trim().max(120).optional().or(z.literal('')),
-  phone: z.string().trim().max(20).optional().or(z.literal('')),
-  status: z.enum(['active', 'inactive', 'suspended']).default('active'),
-  mustChangePassword: z.boolean().default(false),
-  roles: z.array(z.enum(APP_ROLES)).min(1).max(5),
-  permissionOverrides: z.array(permissionOverrideSchema).max(20).default([]),
-})
+export const userEditSchema = z
+  .object({
+    fullNameBn: z.string().trim().min(2).max(120),
+    fullNameEn: z.string().trim().max(120).optional().or(z.literal('')),
+    phone: z.string().trim().max(20).optional().or(z.literal('')),
+    status: z.enum(['active', 'inactive', 'suspended']).default('active'),
+    mustChangePassword: z.boolean().default(false),
+    roles: z.array(z.enum(APP_ROLES)).min(1).max(5),
+    permissionOverrides: z.array(permissionOverrideSchema).max(20).default([]),
+    newPassword: passwordSchema.optional().or(z.literal('')),
+    confirmPassword: z.string().max(72).optional().or(z.literal('')),
+  })
+  .superRefine((payload, ctx) => {
+    const wantsPasswordUpdate = Boolean(payload.newPassword)
+    if (wantsPasswordUpdate && payload.newPassword !== payload.confirmPassword) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Password confirmation does not match',
+        path: ['confirmPassword'],
+      })
+    }
+  })
 
 export const socialLinkSchema = z.object({
   id: z.string().trim().min(2).max(80),
@@ -313,7 +326,6 @@ export const bookIntakeSaveSchema = z.object({
 })
 
 export const memberSchema = z.object({
-  memberCode: optionalText(40),
   fullNameBn: z.string().trim().min(2).max(120),
   fullNameEn: z.string().trim().max(120).optional().or(z.literal('')),
   guardianName: z.string().trim().max(120).optional().or(z.literal('')),
